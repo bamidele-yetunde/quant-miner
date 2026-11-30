@@ -12,3 +12,8 @@ __pycache__/
 
 # the other account's README copy
 README (1).md
+secrets.env
+.miner_key
+runner.log
+runner.lock
+STOP
