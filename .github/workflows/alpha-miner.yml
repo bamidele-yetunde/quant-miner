@@ -1,12 +1,13 @@
 name: alpha-miner
 
-# Limited schedule (user, 2026-11-30): 2 runs a day, about 2 hours each, no self-restart chain.
+# 12 hours a day (user, 2026-11-30): 08:00-20:00 Lagos, two runs of about 5.5 hours, no self-restart chain.
 # GitHub disabled alpha-factory on 2026-11-24 for running nonstop; this must never become 24/7 again.
 
 on:
   workflow_dispatch:
   schedule:
-    - cron: "43 8,20 * * *"   # 2 runs a day (09:43 and 21:43 Lagos), ~2 h each
+    - cron: "0 7 * * *"    # 08:00 Lagos
+    - cron: "0 13 * * *"   # 14:00 Lagos
 
 concurrency:
   group: alpha-miner
@@ -19,14 +20,14 @@ permissions:
 jobs:
   mine:
     runs-on: ubuntu-latest
-    timeout-minutes: 140
+    timeout-minutes: 350
     env:
       BRAIN_EMAIL: ${{ secrets.BRAIN_EMAIL }}
       BRAIN_PASSWORD: ${{ secrets.BRAIN_PASSWORD }}
       MINER_STATE_KEY: ${{ secrets.MINER_STATE_KEY }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-      MINER_MINUTES: '110'
+      MINER_MINUTES: '320'
       MINER_MAX_SIMS_PER_DAY: ${{ vars.MINER_MAX_SIMS_PER_DAY || '5000' }}
       MINER_TELEGRAM: ${{ vars.MINER_TELEGRAM || 'all' }}
       MINER_SCOPES: ${{ vars.MINER_SCOPES }}
