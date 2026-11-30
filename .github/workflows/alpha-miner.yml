@@ -1,9 +1,12 @@
 name: alpha-miner
 
+# Limited schedule (user, 2026-11-30): 2 runs a day, about 2 hours each, no self-restart chain.
+# GitHub disabled alpha-factory on 2026-11-24 for running nonstop; this must never become 24/7 again.
+
 on:
   workflow_dispatch:
   schedule:
-    - cron: "17 */6 * * *"   # safety net: restarts the chain if it ever breaks
+    - cron: "43 8,20 * * *"   # 2 runs a day (09:43 and 21:43 Lagos), ~2 h each
 
 concurrency:
   group: alpha-miner
@@ -12,19 +15,18 @@ concurrency:
 permissions:
   contents: write   # commit miner_state.enc
   issues: write     # winners -> GitHub issue -> email
-  actions: write    # start the next run
 
 jobs:
   mine:
     runs-on: ubuntu-latest
-    timeout-minutes: 358
+    timeout-minutes: 140
     env:
       BRAIN_EMAIL: ${{ secrets.BRAIN_EMAIL }}
       BRAIN_PASSWORD: ${{ secrets.BRAIN_PASSWORD }}
       MINER_STATE_KEY: ${{ secrets.MINER_STATE_KEY }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-      MINER_MINUTES: ${{ vars.MINER_MINUTES || '320' }}
+      MINER_MINUTES: '110'
       MINER_MAX_SIMS_PER_DAY: ${{ vars.MINER_MAX_SIMS_PER_DAY || '5000' }}
       MINER_TELEGRAM: ${{ vars.MINER_TELEGRAM || 'all' }}
       MINER_SCOPES: ${{ vars.MINER_SCOPES }}
@@ -75,9 +77,3 @@ jobs:
       - name: Telegram - run stopped
         if: cancelled()
         run: python notify.py stopped "$RUN_URL"
-
-      - name: Start the next run
-        if: success() && vars.MINER_CHAIN != 'off'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run alpha-miner.yml --ref "${{ github.ref_name }}"
