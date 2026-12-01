@@ -6,8 +6,8 @@ name: alpha-miner
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 7 * * *"    # 08:00 Lagos
-    - cron: "0 13 * * *"   # 14:00 Lagos
+    - cron: "11 7 * * *"   # 08:11 Lagos (off the hour: GitHub skips more on-the-hour runs)
+    - cron: "11 13 * * *"  # 14:11 Lagos
 
 concurrency:
   group: alpha-miner
@@ -66,6 +66,7 @@ jobs:
           exit 1
 
       - name: Open an issue for new alphas
+        continue-on-error: true
         if: always() && hashFiles('issue.md') != ''
         env:
           GH_TOKEN: ${{ github.token }}
