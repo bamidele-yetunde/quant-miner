@@ -1,7 +1,12 @@
 name: alpha-miner
 
-# 12 hours a day (user, 2026-11-30): 08:00-20:00 Lagos, two runs of about 5.5 hours, no self-restart chain.
-# GitHub disabled alpha-factory on 2026-11-24 for running nonstop; this must never become 24/7 again.
+# 12 hours a day (user, 2026-11-30): 08:00-20:00 Lagos only. GitHub disabled alpha-factory on 2026-11-24 for
+# running nonstop; this must never become 24/7 again.
+# Day plan (user, 2026-12-02: "the code should know when to start and when to end"): a run mines until 20:00
+# Lagos at most (about 5.3 h per run, GitHub's job cap), then starts the next run only if it is still before
+# 18:00 Lagos. So one start in the morning fills the day, and the chain always stops in the evening. A run
+# started outside 08:00-19:45 Lagos does nothing. GitHub's own schedule has not fired on this account since
+# Nov 30, so the morning start comes from outside (cron-job.org) or by hand.
 
 on:
   workflow_dispatch:
@@ -16,6 +21,7 @@ concurrency:
 permissions:
   contents: write   # commit miner_state.enc
   issues: write     # winners -> GitHub issue -> email
+  actions: write    # start the next run of the day (daytime only)
 
 jobs:
   mine:
@@ -27,7 +33,6 @@ jobs:
       MINER_STATE_KEY: ${{ secrets.MINER_STATE_KEY }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-      MINER_MINUTES: '320'
       MINER_MAX_SIMS_PER_DAY: ${{ vars.MINER_MAX_SIMS_PER_DAY || '5000' }}
       MINER_TELEGRAM: ${{ vars.MINER_TELEGRAM || 'all' }}
       MINER_SCOPES: ${{ vars.MINER_SCOPES }}
@@ -47,8 +52,14 @@ jobs:
         id: restore
         run: python vault.py unpack
 
-      - name: Mine
-        run: python miner.py
+      - name: Mine (until 20:00 Lagos at most)
+        run: |
+          now=$(date -u +%s); start_ok=$(date -u -d "today 07:00" +%s); stop_at=$(date -u -d "today 19:00" +%s)
+          left=$(( (stop_at - now) / 60 - 5 )); [ $left -gt 320 ] && left=320
+          if [ $now -lt $start_ok ] || [ $left -lt 15 ]; then echo "outside 08:00-20:00 Lagos: not mining"; exit 0; fi
+          echo "mining $left minutes"
+          date -u +%s > .mine_started
+          MINER_MINUTES=$left python miner.py
 
       - name: Save encrypted state
         if: always() && steps.restore.outcome == 'success'
@@ -79,3 +90,14 @@ jobs:
       - name: Telegram - run stopped
         if: cancelled()
         run: python notify.py stopped "$RUN_URL"
+
+      - name: Start the next run of the day (only before 18:00 Lagos)
+        # Not after a cancel (that is how you stop it), and not after a run that mined under 30 minutes
+        # (a crash would otherwise restart over and over).
+        if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f .mine_started ] || { echo "did not mine: no next run"; exit 0; }
+          if [ $(( $(date -u +%s) - $(cat .mine_started) )) -lt 1800 ]; then echo "mined under 30 min: no next run"; exit 0; fi
+          if [ $(date -u +%H) -lt 17 ]; then gh workflow run alpha-miner.yml -R ${{ github.repository }} --ref main && echo "next run started"; else echo "evening: the day's chain ends here"; fi
