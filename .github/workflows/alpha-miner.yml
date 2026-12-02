@@ -10,6 +10,9 @@ name: alpha-miner
 
 on:
   workflow_dispatch:
+  # Morning start: a Claude cloud routine pushes a commit to branch "kick" (it can't dispatch: 403).
+  push:
+    branches: [kick]
   schedule:
     - cron: "11 7 * * *"   # 08:11 Lagos (off the hour: GitHub skips more on-the-hour runs)
     - cron: "11 13 * * *"  # 14:11 Lagos
@@ -40,6 +43,8 @@ jobs:
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main   # a kick-branch start still mines and saves on main
 
       - uses: actions/setup-python@v5
         with:
