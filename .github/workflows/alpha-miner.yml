@@ -16,6 +16,11 @@ on:
   schedule:
     - cron: "11 7 * * *"   # 08:11 Lagos (off the hour: GitHub skips more on-the-hour runs)
     - cron: "11 13 * * *"  # 14:11 Lagos
+    # Backups (user, 2026-12-03): GitHub's timer fires late or not at all on this account; an extra start
+    # while a run is going just waits in line.
+    - cron: "41 7 * * *"   # 08:41 Lagos
+    - cron: "7 8 * * *"    # 09:07 Lagos
+    - cron: "37 8 * * *"   # 09:37 Lagos
 
 concurrency:
   group: alpha-miner
