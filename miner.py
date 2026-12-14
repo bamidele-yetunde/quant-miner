@@ -480,6 +480,15 @@ class Miner:
         return data
 
     # --------------------------------------------------------- task sources
+    def dataset_use(self):
+        """How many submitted alphas use each dataset."""
+        fds = self.field_dataset()
+        use = defaultdict(int)
+        for s in self.submitted:
+            for d in {fds.get(f) for f in s["fields"] if f not in GENERIC_FIELDS} - {None}:
+                use[d] += 1
+        return use
+
     def ordered_fields(self, key):
         """Interleave all datasets, least-crowded fields first; fields a submitted alpha uses go last."""
         used = {f for s in self.submitted for f in s["fields"]} - GENERIC_FIELDS
@@ -493,7 +502,10 @@ class Miner:
             by_ds = defaultdict(list)
             for f in sorted((f for f in fields if tier(f) == t), key=lambda f: f["ac"]):
                 by_ds[f["ds"]].append(f)
-            order = sorted(by_ds, key=lambda d: sum(f["ac"] for f in by_ds[d]) / len(by_ds[d]))
+            # Datasets her submitted alphas use least come first (2026-12-14: most finds were 0.7-0.9
+            # correlated with submitted alphas on fundamental2 / news12 / analyst4 / option8).
+            ds_use = self.dataset_use()
+            order = sorted(by_ds, key=lambda d: (ds_use.get(d, 0), sum(f["ac"] for f in by_ds[d]) / len(by_ds[d])))
             out += list(round_robin(by_ds[d] for d in order))
         return out
 
@@ -572,8 +584,11 @@ class Miner:
             if len(by_ds[r.get("ds")]) < 5:
                 by_ds[r.get("ds")].append(r)
         pool = [r for rs in by_ds.values() for r in rs]
+        # Pairs from datasets her submitted alphas use least go first (see ordered_fields).
+        ds_use = self.dataset_use()
         pairs = sorted(((a, c) for a, c in itertools.combinations(pool, 2) if a.get("ds") != c.get("ds")),
-                       key=lambda p: -(abs(p[0]["fit"]) + abs(p[1]["fit"])))
+                       key=lambda p: (ds_use.get(p[0].get("ds"), 0) + ds_use.get(p[1].get("ds"), 0),
+                                      -(abs(p[0]["fit"]) + abs(p[1]["fit"]))))
         sc = scope_of(primary)
         queued = {t["k"] for t in self.queue}
         added = 0
