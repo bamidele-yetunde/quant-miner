@@ -74,6 +74,8 @@ jobs:
       - name: Save encrypted state
         if: always() && steps.restore.outcome == 'success'
         run: |
+          # A run outside 08:00-20:00 mines nothing, so it saves nothing (2026-12-15: a 05:00 run failed saving).
+          [ -f .mine_started ] || { echo "did not mine: nothing to save"; exit 0; }
           python vault.py pack
           git config user.name "alpha-miner"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
